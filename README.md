@@ -173,3 +173,18 @@ symbols and replace source build paths with a stable prefix.
 ## License
 
 [MIT](LICENSE).
+
+## ☕ Support development
+
+If you find KeyCanvas useful, you can support its continued development.
+
+- **Boosty** — [boosty.to/numbereleven](https://boosty.to/numbereleven)
+- **Telegram Wallet** — USDT on the TON network
+
+![TON wallet QR code](assets/TON.png)
+
+~~~
+UQCPR4mSZ_FgQ54Ng-0pHg8ZuBA3OtPQFccw9CKCyFGWBPFU
+~~~
+
+Thank you for your support!
