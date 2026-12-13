@@ -173,9 +173,9 @@ internal sealed class CanvasForm : Form
                 if (layouts.Length > 1)
                     InputLanguage.CurrentInputLanguage = layouts[(current + 1) % layouts.Length];
             }
-            scene.Press(press);
+            var animal = scene.Press(press);
             if (!settings.IsActionKey(press.Key))
-                sounds.Play(press.Key, now, held: true);
+                sounds.Play(press.Key, now, held: true, animal: animal);
         }
         sounds.Update(frame.DownSince, now);
         if (clearGesture.Update(settings.ClearShortcut.Started(frame.DownSince), now))
@@ -340,8 +340,8 @@ internal sealed class CanvasForm : Form
         base.OnMouseDown(e);
         if (!settingsOpen && settings.MouseClicks)
         {
-            scene.Mouse(e.Location, true);
-            sounds.Play(e.X ^ e.Y, InputBuffer.Now);
+            var animal = scene.Mouse(e.Location, true);
+            sounds.Play(e.X ^ e.Y, InputBuffer.Now, animal: animal);
             repaintNeeded = true;
         }
     }
@@ -351,8 +351,8 @@ internal sealed class CanvasForm : Form
         base.OnMouseWheel(e);
         if (!settingsOpen && settings.MouseClicks)
         {
-            scene.Mouse(e.Location, true);
-            sounds.Play(e.X ^ e.Y, InputBuffer.Now);
+            var animal = scene.Mouse(e.Location, true);
+            sounds.Play(e.X ^ e.Y, InputBuffer.Now, animal: animal);
             repaintNeeded = true;
         }
     }

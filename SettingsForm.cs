@@ -15,7 +15,10 @@ internal sealed class SettingsForm : Form
     private readonly ComboBox sound = Choice([]);
     private readonly NumericUpDown volume = Number(0, 100, 5);
     private readonly NumericUpDown opacity = Number(10, 100, 10);
-    private readonly CheckBox alphabet = Toggle();
+    private readonly CanvasModeButton geometry = new("Shapes");
+    private readonly CanvasModeButton animals = new("Animals");
+    private readonly CanvasModeButton alphabet = new("Alphabet");
+    private bool animalClicks;
     private readonly CheckBox transparent = Toggle();
     private readonly ShortcutEditor exitShortcut = new();
     private readonly ShortcutEditor clearShortcut = new();
@@ -43,7 +46,8 @@ internal sealed class SettingsForm : Form
     internal CanvasSettings SelectedSettings => new()
     {
         Language = SelectedLanguage,
-        BackgroundArgb = backgroundColor.ToArgb(), Figures = (FigureStyle)figures.SelectedIndex,
+        BackgroundArgb = backgroundColor.ToArgb(),
+        Figures = animalClicks ? FigureStyle.Animals : (FigureStyle)figures.SelectedIndex,
         Palette = (ColorPalette)palette.SelectedIndex, FramesPerSecond = FrameRates[fps.SelectedIndex],
         ShapeSizePercent = (int)size.Value, AnimationSpeedPercent = (int)speed.Value,
         ParticleAmountPercent = (int)particles.Value, ObjectLimit = (int)limit.Value,
@@ -84,55 +88,72 @@ internal sealed class SettingsForm : Form
         };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        var appearance = Card(layout, 0, 0, "Appearance", "Оформление", "Language, background and visual style.", "Язык, фон и визуальный стиль.", "✦", Color.FromArgb(238, 230, 255));
-        var shapes = Card(layout, 0, 1, "Shapes", "Фигуры", "Shape style, quantity and motion.", "Вид фигур, их количество и движение.", "□", Color.FromArgb(252, 227, 251));
-        var audio = Card(layout, 1, 0, "Performance & Audio", "Производительность и звук", "Frame rate and sound settings.", "Частота кадров и настройки звука.", "⚙", Color.FromArgb(221, 248, 236));
+        var appearance = Card(layout, 0, 1, "Appearance", "Оформление", "Language and canvas background.", "Язык и фон полотна.", "✦", Color.FromArgb(238, 230, 255));
+        var shapes = Card(layout, 0, 0, "Shapes & animals", "Фигуры и животные", "Size, motion and effects.", "Размер, движение и эффекты.", "★", Color.FromArgb(252, 227, 251));
+        var audio = Card(layout, 1, 0, "Sound & performance", "Звук и производительность", "Instruments, animal sounds and frame rate.", "Инструменты, голоса животных и частота кадров.", "♫", Color.FromArgb(221, 248, 236));
         var interaction = Card(layout, 1, 1, "Interaction", "Взаимодействие", "Choose how the canvas responds to input.", "Выберите реакцию полотна на нажатия.", "↗", Color.FromArgb(225, 239, 255));
-        var hero = new SettingsHero();
-        var heroText = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, BackColor = Color.Transparent };
-        AddWide(heroText, Translate(new Label { Font = headingFont, AutoSize = true, Margin = Padding.Empty }, "Make the canvas yours", "Полотно на ваш вкус"));
-        AddWide(heroText, Translate(new Label { Font = bodyFont, AutoSize = true, ForeColor = SettingsTheme.Muted, Margin = new Padding(0, 6, 0, 0) },
-            "Customize how shapes look, move and react on your screen.", "Настройте вид фигур, их движение и реакцию на нажатия."));
-        hero.Controls.Add(heroText);
+        var modes = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 3,
+            Padding = new Padding(14, 14, 14, 7), Font = cardFont };
+        for (int i = 0; i < 3; i++)
+            modes.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 1));
+        modes.Controls.Add(Translate(geometry, "Shapes", "Фигуры"));
+        modes.Controls.Add(Translate(animals, "Animals", "Животные"));
+        modes.Controls.Add(Translate(alphabet, "Alphabet", "Алфавит"));
         AddRow(appearance, "Language", "Язык", language);
         AddRow(appearance, "Background color", "Цвет фона", background);
         AddRow(appearance, "Canvas opacity, %", "Непрозрачность полотна, %", opacity);
         Translate(transparent, "Transparent canvas (show desktop behind it)", "Прозрачное полотно (виден рабочий стол)");
-        Translate(alphabet, "Alphabet and key names (current keyboard layout)", "Алфавит и названия клавиш (текущая раскладка)");
         AddWide(appearance, transparent);
-        AddWide(appearance, alphabet);
-        AddRow(shapes, "Shapes", "Фигуры", figures);
+        AddRow(shapes, "Shape", "Вид фигур", figures);
+        var shapeLabel = shapes.GetControlFromPosition(0, 1)!;
+        var useVoices = Translate(new SettingsButton { ForeColor = SettingsTheme.Purple, BackColor = Color.FromArgb(245, 240, 255) },
+            "Use animal sounds", "Выбрать голоса животных");
+        useVoices.Click += (_, _) => sound.SelectedIndex = (int)SoundStyle.Animals;
+        AddWide(shapes, useVoices);
+        void UpdateMode()
+        {
+            shapeLabel.Visible = figures.Visible = !animalClicks;
+            useVoices.Visible = animals.Checked && sound.SelectedIndex != (int)SoundStyle.Animals;
+        }
+        geometry.CheckedChanged += (_, _) => { if (geometry.Checked) { animalClicks = false; UpdateMode(); } };
+        animals.CheckedChanged += (_, _) => { if (animals.Checked) { animalClicks = true; UpdateMode(); } };
+        alphabet.CheckedChanged += (_, _) => { if (alphabet.Checked) UpdateMode(); };
+        sound.SelectedIndexChanged += (_, _) => UpdateMode();
         AddRow(shapes, "Palette", "Палитра", palette);
-        AddRow(shapes, "Shape size, %", "Размер фигур, %", size);
+        AddRow(shapes, "Size, %", "Размер, %", size);
         AddRow(shapes, "Animation speed, %", "Скорость анимации, %", speed);
         AddRow(shapes, "Particle amount, %", "Количество частиц, %", particles);
         AddRow(shapes, "Maximum objects", "Максимум объектов", limit);
-        AddRow(shapes, "Shape lifetime, seconds", "Длительность фигур, сек", lifetime);
-        AddRow(audio, "Target frame rate", "Частота кадров", fps);
+        AddRow(shapes, "Lifetime, seconds", "Время на экране, с", lifetime);
+        AddWide(audio, Translate(soundEnabled, "Enable sound", "Включить звук"));
         AddRow(audio, "Sound", "Звук", sound);
-        AddRow(audio, "Sound volume, %", "Громкость звука, %", volume);
+        AddRow(audio, "Volume, %", "Громкость, %", volume);
         var preview = Translate(new SettingsButton { Name = "PreviewSound", AutoSize = true, ForeColor = SettingsTheme.Purple, BackColor = Color.FromArgb(245, 240, 255) }, "Listen", "Послушать");
-        preview.Click += (_, _) =>
+        void Listen(Animal? animal)
         {
-            previewSound.ApplySettings(SelectedSettings with { SoundsEnabled = true });
-            previewSound.Play(0, InputBuffer.Now);
+            var chosen = SelectedSettings;
+            previewSound.ApplySettings(chosen with { SoundsEnabled = true, Sound = animal.HasValue ? SoundStyle.Animals : chosen.Sound });
+            previewSound.Play(0, InputBuffer.Now, animal: animal);
             if (!previewSound.Available && SelectedSettings.SoundVolumePercent > 0)
                 MessageBox.Show(this, UiText.Pick(SelectedLanguage, "Could not open Windows MIDI output. It may be in use. You can choose a soft sound instead.", "Не удалось открыть MIDI-устройство Windows. Оно может быть занято. Можно выбрать мягкий звук."), Text);
-        };
+        }
+        preview.Click += (_, _) => Listen(null);
         AddRow(audio, "Sound preview", "Проверить звук", preview);
+        AddWide(audio, Translate(new Label { AutoSize = true, Font = hintFont, ForeColor = SettingsTheme.Muted, Margin = new Padding(3, 6, 3, 2) },
+            "Click an animal to hear its voice", "Нажмите на зверька, чтобы услышать его голос"));
+        AddWide(audio, VoiceButtons(Listen));
+        AddRow(audio, "Target frame rate", "Частота кадров", fps);
         Translate(trail, "Draw a trail when the mouse moves", "Рисовать след при движении мыши");
         Translate(clicks, "React to mouse buttons and wheel", "Реагировать на кнопки и колесо мыши");
-        Translate(grow, "Grow shapes while keys are held", "Увеличивать фигуры при удержании клавиш");
+        Translate(grow, "Grow objects while keys are held", "Увеличивать объекты при удержании клавиш");
         Translate(rhythm, "Boost effects with faster key presses", "Усиливать эффекты при быстрых нажатиях");
         Translate(showFps, "Always show FPS", "Постоянно показывать FPS");
         Translate(timing, "Show frame time (median and p95)", "Показывать время кадра (медиана и p95)");
         Translate(startupHints, "Show shortcut hints at startup", "Показывать горячие клавиши при запуске");
-        Translate(soundEnabled, "Enable quiet sounds", "Включить тихие звуки");
         AddWide(interaction, trail);
         AddWide(interaction, clicks);
         AddWide(interaction, grow);
         AddWide(interaction, rhythm);
-        AddWide(interaction, soundEnabled);
         AddWide(interaction, startupHints);
         AddWide(interaction, showFps);
         AddWide(interaction, timing);
@@ -169,7 +190,7 @@ internal sealed class SettingsForm : Form
         canvasTab.BackColor = BackColor;
         var viewport = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = BackColor };
         viewport.Controls.Add(layout);
-        viewport.Controls.Add(hero);
+        viewport.Controls.Add(modes);
         canvasTab.Controls.Add(viewport);
         viewport.Resize += (_, _) =>
         {
@@ -179,7 +200,7 @@ internal sealed class SettingsForm : Form
             layout.ColumnStyles.Clear();
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, narrow ? 100 : 50));
             if (!narrow) layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-            var cards = new[] { appearance.Parent!, audio.Parent!, shapes.Parent!, interaction.Parent! };
+            var cards = new[] { shapes.Parent!, audio.Parent!, appearance.Parent!, interaction.Parent! };
             for (int index = 0; index < cards.Length; index++)
             {
                 layout.SetColumn(cards[index], narrow ? 0 : index % 2);
@@ -213,7 +234,7 @@ internal sealed class SettingsForm : Form
         shortcutHero.Controls.Add(shortcutHeroText);
         shortcutViewport.Controls.Add(shortcutHero);
         shortcutTab.Controls.Add(shortcutViewport);
-        tabs.TabPages.AddRange([canvasTab, shortcutTab]);
+        tabs.TabPages.AddRange([canvasTab, shortcutTab, CreateSupportTab()]);
         Controls.Add(tabs);
         Controls.Add(buttons);
         language.SelectedIndexChanged += (_, _) => ApplyLanguage();
@@ -228,6 +249,88 @@ internal sealed class SettingsForm : Form
                 SetBackground(picker.Color);
         };
         ResumeLayout(true);
+    }
+
+    private static TableLayoutPanel VoiceButtons(Action<Animal?> listen)
+    {
+        var voices = Enum.GetValues<Animal>();
+        var row = new TableLayoutPanel { ColumnCount = voices.Length, Dock = DockStyle.Top, AutoSize = true, Margin = new Padding(0, 0, 0, 7) };
+        foreach (Animal animal in voices)
+        {
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 1));
+            var button = new Button { AccessibleName = animal.ToString(), Cursor = Cursors.Hand, Dock = DockStyle.Fill,
+                Height = 50, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(248, 247, 255), Margin = new Padding(2) };
+            button.FlatAppearance.BorderSize = 0;
+            button.Paint += (_, e) =>
+            {
+                int side = Math.Min(button.Width, button.Height) - 6;
+                AnimalArt.Draw(e.Graphics, animal, new RectangleF((button.Width - side) / 2f, (button.Height - side) / 2f, side, side), 1);
+            };
+            button.Click += (_, _) => listen(animal);
+            row.Controls.Add(button);
+        }
+        return row;
+    }
+
+    private TabPage CreateSupportTab()
+    {
+        const string wallet = "UQCPR4mSZ_FgQ54Ng-0pHg8ZuBA3OtPQFccw9CKCyFGWBPFU";
+        const string boostyUrl = "https://boosty.to/numbereleven";
+        var page = Translate(new TabPage { BackColor = BackColor },
+            "♥ Support", "♥ Поддержать");
+        var viewport = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(20) };
+        var column = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, BackColor = Color.White, Padding = new Padding(16) };
+        column.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        viewport.Controls.Add(column);
+        page.Controls.Add(viewport);
+
+        Label Caption(string english, string russian, Font font, Color color, int top = 6) =>
+            Translate(new Label { AutoSize = true, Anchor = AnchorStyles.None, TextAlign = ContentAlignment.MiddleCenter,
+                Font = font, ForeColor = color, Margin = new Padding(4, top, 4, 6) }, english, russian);
+
+        AddWide(column, Caption("Support development", "Поддержать разработку", headingFont, SettingsTheme.Ink));
+        AddWide(column, Caption("If you find this project useful, you can support its continued development.",
+            "Если проект оказался полезен, вы можете поддержать его дальнейшее развитие.", bodyFont, SettingsTheme.Muted));
+        var boosty = Translate(new SettingsButton { Primary = true, Anchor = AnchorStyles.None }, "Open Boosty", "Открыть Boosty");
+        boosty.Click += (_, _) =>
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(boostyUrl) { UseShellExecute = true })?.Dispose();
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                MessageBox.Show(this, UiText.Pick(SelectedLanguage, "Could not open the browser.", "Не удалось открыть браузер.") + "\n" + boostyUrl, Text);
+            }
+        };
+        AddWide(column, boosty);
+        AddWide(column, Caption("Telegram Wallet · USDT on the TON network", "Telegram Wallet · USDT в сети TON", cardFont, SettingsTheme.Ink, 24));
+        using var stream = typeof(SettingsForm).Assembly.GetManifestResourceStream("KeyCanvas.assets.TON.png")!;
+        using var source = Image.FromStream(stream);
+        var qr = new PictureBox { Image = new Bitmap(source), SizeMode = PictureBoxSizeMode.Zoom,
+            Size = new Size(200, 200), Anchor = AnchorStyles.None, AccessibleName = "TON QR" };
+        qr.Disposed += (_, _) => qr.Image?.Dispose();
+        AddWide(column, qr);
+        AddWide(column, Caption(wallet, wallet, bodyFont, SettingsTheme.Ink));
+        var copy = Translate(new SettingsButton { ForeColor = SettingsTheme.Purple, Anchor = AnchorStyles.None },
+            "Copy address", "Скопировать адрес");
+        var thanks = Caption("Thank you for your support!", "Спасибо за поддержку!", bodyFont, SettingsTheme.Muted);
+        copy.Click += (_, _) =>
+        {
+            try
+            {
+                Clipboard.SetText(wallet);
+                thanks.Text = UiText.Pick(SelectedLanguage, "Address copied. Thank you for your support!",
+                    "Адрес скопирован. Спасибо за поддержку!");
+            }
+            catch (System.Runtime.InteropServices.ExternalException)
+            {
+                thanks.Text = UiText.Pick(SelectedLanguage, "Clipboard busy. Try again.", "Буфер обмена занят. Попробуйте ещё раз.");
+            }
+        };
+        AddWide(column, copy);
+        AddWide(column, thanks);
+        return page;
     }
 
     protected override void OnLoad(EventArgs e)
@@ -257,7 +360,9 @@ internal sealed class SettingsForm : Form
     {
         language.SelectedIndex = (int)settings.Language;
         SetBackground(Color.FromArgb(settings.BackgroundArgb));
-        figures.SelectedIndex = (int)settings.Figures;
+        animalClicks = settings.Figures == FigureStyle.Animals;
+        figures.SelectedIndex = animalClicks ? 0 : (int)settings.Figures;
+        (settings.AlphabetMode ? alphabet : animalClicks ? animals : geometry).Checked = true;
         palette.SelectedIndex = (int)settings.Palette;
         fps.SelectedIndex = Array.IndexOf(FrameRates, settings.FramesPerSecond);
         size.Value = settings.ShapeSizePercent;
@@ -275,7 +380,6 @@ internal sealed class SettingsForm : Form
         soundEnabled.Checked = settings.SoundsEnabled;
         sound.SelectedIndex = (int)settings.Sound;
         volume.Value = settings.SoundVolumePercent;
-        alphabet.Checked = settings.AlphabetMode;
         transparent.Checked = settings.TransparentCanvas;
         opacity.Value = settings.CanvasOpacityPercent;
         exitShortcut.SetValues(settings.ExitShortcut);
@@ -311,8 +415,8 @@ internal sealed class SettingsForm : Form
             ? ["Яркая", "Пастельная", "Тёплая", "Холодная"] : ["Bright", "Pastel", "Warm", "Cool"]);
         sound.Items.Clear();
         sound.Items.AddRange(SelectedLanguage == AppLanguage.Russian
-            ? ["Пианино (MIDI)", "Колокольчики (MIDI)", "Ксилофон (MIDI)", "Синтезатор (MIDI)", "Мягкое пианино", "Мягкие колокольчики", "Мягкий ксилофон"]
-            : ["Piano (MIDI)", "Bells (MIDI)", "Xylophone (MIDI)", "Synthesizer (MIDI)", "Soft piano", "Soft bells", "Soft xylophone"]);
+            ? ["Пианино (MIDI)", "Колокольчики (MIDI)", "Ксилофон (MIDI)", "Синтезатор (MIDI)", "Мягкое пианино", "Мягкие колокольчики", "Мягкий ксилофон", "Голоса животных"]
+            : ["Piano (MIDI)", "Bells (MIDI)", "Xylophone (MIDI)", "Synthesizer (MIDI)", "Soft piano", "Soft bells", "Soft xylophone", "Animal sounds"]);
         figures.SelectedIndex = figure;
         palette.SelectedIndex = colors;
         sound.SelectedIndex = timbre;
@@ -336,7 +440,7 @@ internal sealed class SettingsForm : Form
         var content = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, BackColor = Color.White };
         content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 46));
         content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54));
-        var header = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, MinimumSize = new Size(0, 58), ColumnCount = 2, Margin = new Padding(0, 0, 0, 10) };
+        var header = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, MinimumSize = new Size(0, 50), ColumnCount = 2, Margin = new Padding(0, 0, 0, 5) };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 54));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         var badge = new Label { Text = glyph, Font = cardFont, ForeColor = SettingsTheme.Purple, BackColor = tint,

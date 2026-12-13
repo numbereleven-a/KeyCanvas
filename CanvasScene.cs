@@ -2,11 +2,12 @@ using System.Drawing.Drawing2D;
 
 namespace KeyCanvas;
 
-internal enum ShapeKind { Circle, Triangle, Square, Star, Line, Ring, Particle, Letter }
+internal enum ShapeKind { Circle, Triangle, Square, Star, Line, Ring, Particle, Letter, Animal }
 
 internal sealed class CanvasObject
 {
     internal ShapeKind Kind;
+    internal Animal Animal;
     internal PointF Position;
     internal PointF Velocity;
     internal float Radius;
@@ -71,10 +72,10 @@ internal sealed class CanvasScene
         centerViewport = primary;
     }
 
-    internal void Press(KeyPress press)
+    internal Animal? Press(KeyPress press)
     {
         if (Settings.IsActionKey(press.Key))
-            return;
+            return null;
         float energy = Settings.ReactToRhythm && press.Time - previousPress < .22 ? 1.5f : 1;
         previousPress = press.Time;
         PointF point = RandomPoint();
@@ -84,7 +85,7 @@ internal sealed class CanvasScene
             letter.Label = press.Label ?? ((Keys)press.Key).ToString();
             heldObjects[press.Key] = letter;
             Burst(point, 7, energy);
-            return;
+            return null;
         }
         if (press.Key == (int)Keys.Space)
         {
@@ -100,19 +101,22 @@ internal sealed class CanvasScene
         }
         else
         {
-            var shape = Add(RandomFigure(), point, Next(18, 50) * energy, Settings.FigureLifetimeSeconds);
+            var shape = AddFigure(point, Next(18, 50) * energy);
             heldObjects[press.Key] = shape;
             Burst(point, 7, energy);
+            return shape.Kind == ShapeKind.Animal ? shape.Animal : null;
         }
+        return null;
     }
 
-    internal void Mouse(PointF point, bool burst)
+    internal Animal? Mouse(PointF point, bool burst)
     {
         if (burst ? !Settings.MouseClicks : !Settings.MouseTrail)
-            return;
-        Add(burst ? RandomFigure() : ShapeKind.Circle, point,
-            burst ? Next(20, 48) : Next(5, 13), Settings.FigureLifetimeSeconds);
+            return null;
+        var shape = burst ? AddFigure(point, Next(20, 48))
+            : Add(ShapeKind.Circle, point, Next(5, 13), Settings.FigureLifetimeSeconds);
         Burst(point, burst ? 18 : 2, 1);
+        return shape.Kind == ShapeKind.Animal ? shape.Animal : null;
     }
 
     internal void Update(double elapsed, double?[] held)
@@ -182,6 +186,9 @@ internal sealed class CanvasScene
             var bounds = new RectangleF(shape.Position.X - r, shape.Position.Y - r, r * 2, r * 2);
             switch (shape.Kind)
             {
+                case ShapeKind.Animal:
+                    AnimalArt.Draw(graphics, shape.Animal, bounds, opacity);
+                    break;
                 case ShapeKind.Letter:
                     brush.Color = color;
                     var state = graphics.Save();
@@ -280,8 +287,18 @@ internal sealed class CanvasScene
     }
 
     private float Next(float min, float max) => min + (float)random.NextDouble() * (max - min);
-    private ShapeKind RandomFigure() => Settings.Figures == FigureStyle.Random
-        ? (ShapeKind)random.Next(6) : (ShapeKind)((int)Settings.Figures - 1);
+    private CanvasObject AddFigure(PointF point, float radius)
+    {
+        if (Settings.Figures == FigureStyle.Animals)
+        {
+            var face = Add(ShapeKind.Animal, point, radius + 16, Settings.FigureLifetimeSeconds);
+            face.Animal = AnimalArt.Pick(random);
+            return face;
+        }
+        var kind = Settings.Figures == FigureStyle.Random
+            ? (ShapeKind)random.Next(6) : (ShapeKind)((int)Settings.Figures - 1);
+        return Add(kind, point, radius, Settings.FigureLifetimeSeconds);
+    }
     private Color RandomColor()
     {
         var colors = Palettes[(int)Settings.Palette];

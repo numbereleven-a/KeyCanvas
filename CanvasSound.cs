@@ -10,7 +10,7 @@ internal sealed class CanvasSound : IDisposable
     private int velocity;
     private SoundStyle style;
     private readonly SoftCanvasSound softSounds = new();
-    internal static bool IsSoft(SoundStyle style) => style is SoundStyle.SoftPiano or SoundStyle.SoftBells or SoundStyle.SoftXylophone;
+    internal static bool IsSoft(SoundStyle style) => style is SoundStyle.SoftPiano or SoundStyle.SoftBells or SoundStyle.SoftXylophone or SoundStyle.Animals;
     private readonly System.Windows.Forms.Timer releases = new() { Interval = 25 };
     internal bool Available => IsSoft(style) || device != 0;
 
@@ -46,11 +46,11 @@ internal sealed class CanvasSound : IDisposable
     };
     internal static int NoteFor(int key) => 60 + (int)((uint)(key - (int)Keys.A) % 24);
 
-    internal void Play(int key, double now, bool held = false)
+    internal void Play(int key, double now, bool held = false, Animal? animal = null)
     {
         if (IsSoft(style))
         {
-            softSounds.Play(key, now);
+            softSounds.Play(style == SoundStyle.Animals && animal.HasValue ? (int)animal.Value : key, now);
             return;
         }
         if (!enabled || device == 0)

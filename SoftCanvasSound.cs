@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Media;
 using System.Text;
 
@@ -24,7 +25,8 @@ internal sealed class SoftCanvasSound : IDisposable
         if (players.Count > 0 && preparedStyle == settings.Sound && preparedVolume == settings.SoundVolumePercent)
             return;
         ClearPlayers();
-        for (int note = 0; note < Notes.Length; note++)
+        int count = settings.Sound == SoundStyle.Animals ? Enum.GetValues<Animal>().Length : Notes.Length;
+        for (int note = 0; note < count; note++)
         {
             var stream = new MemoryStream(CreateWave(settings.Sound, settings.SoundVolumePercent, note));
             var player = new SoundPlayer(stream);
@@ -39,7 +41,7 @@ internal sealed class SoftCanvasSound : IDisposable
     internal void Play(int key, double now)
     {
         // Limit rapid bursts; the most recent note replaces playback rather than building a queue.
-        if (!enabled || now - lastPlayed < .06 || players.Count == 0)
+        if (!enabled || now - lastPlayed < (preparedStyle == SoundStyle.Animals ? .16 : .06) || players.Count == 0)
             return;
         lastPlayed = now;
         players[(int)((uint)key % (uint)players.Count)].Play();
@@ -47,12 +49,15 @@ internal sealed class SoftCanvasSound : IDisposable
 
     internal void Stop()
     {
+        lastPlayed = double.NegativeInfinity;
         if (players.Count > 0)
             players[0].Stop();
     }
 
     internal static byte[] CreateWave(SoundStyle style, int volumePercent, int note)
     {
+        if (style == SoundStyle.Animals)
+            return ScaleAnimalWave((Animal)note, volumePercent);
         const int sampleRate = 22050;
         const double duration = .4;
         int samples = (int)(sampleRate * duration);
@@ -88,6 +93,23 @@ internal sealed class SoftCanvasSound : IDisposable
             writer.Write((short)(value / 1.7 * envelope * volumePercent / 100 * .2 * short.MaxValue));
         }
         return stream.ToArray();
+    }
+
+    private static byte[] ScaleAnimalWave(Animal animal, int volumePercent)
+    {
+        string resource = $"KeyCanvas.assets.sounds.{animal.ToString().ToLowerInvariant()}.wav";
+        using var stream = typeof(SoftCanvasSound).Assembly.GetManifestResourceStream(resource)
+            ?? throw new InvalidOperationException($"Missing embedded animal sound: {resource}");
+        byte[] wave = new byte[stream.Length];
+        stream.ReadExactly(wave);
+        double scale = Math.Clamp(volumePercent, 0, 100) / 100.0 * .7;
+        for (int offset = 44; offset + 1 < wave.Length; offset += 2)
+        {
+            short sample = BinaryPrimitives.ReadInt16LittleEndian(wave.AsSpan(offset, 2));
+            short scaled = (short)Math.Clamp((int)Math.Round(sample * scale), short.MinValue, short.MaxValue);
+            BinaryPrimitives.WriteInt16LittleEndian(wave.AsSpan(offset, 2), scaled);
+        }
+        return wave;
     }
 
     private void ClearPlayers()

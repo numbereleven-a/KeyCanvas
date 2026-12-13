@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <DefaultItemExcludes>$(DefaultItemExcludes);artifacts/**</DefaultItemExcludes>
     <ApplicationIcon>assets/KeyCanvas.ico</ApplicationIcon>
     <Description>Colorful keyboard and mouse canvas for children.</Description>
@@ -14,6 +14,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="tests/**/*.cs" />
+    <EmbeddedResource Include="assets/TON.png" />
+    <EmbeddedResource Include="assets/sounds/*.wav" />
     <InternalsVisibleTo Include="KeyCanvas.Tests" />
   </ItemGroup>
 </Project>

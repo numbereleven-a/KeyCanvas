@@ -312,6 +312,20 @@ internal static class Program
         Check(scene.Objects[0].Position == new PointF(350, 400), "Center must follow the primary monitor.");
         scene.Update(40, new double?[256]);
         Check(scene.Objects.Count == 0, "Expired objects must be removed.");
+
+        scene.ApplySettings(new() { Figures = FigureStyle.Animals, ParticleAmountPercent = 0 });
+        var keyAnimal = scene.Press(new KeyPress((int)Keys.B, 41));
+        var clickAnimal = scene.Mouse(new PointF(80, 80), true);
+        Check(scene.Objects.Count == 2 && scene.Objects.All(o => o.Kind == ShapeKind.Animal),
+            "Animal mode must draw faces for keyboard presses and mouse clicks.");
+        Check(keyAnimal == scene.Objects[0].Animal && clickAnimal == scene.Objects[1].Animal,
+            "Each sound must match the face drawn for that input.");
+        using var bitmap = new Bitmap(160, 160);
+        using var graphics = Graphics.FromImage(bitmap);
+        scene.Objects[1].Velocity = PointF.Empty;
+        scene.Update(4, held);
+        scene.Draw(graphics);
+        Check(bitmap.GetPixel(80, 80).A is > 100 and < 150, "The whole face must fade with its lifetime.");
     }
 
     private static void TestHookLifetime()
@@ -386,7 +400,7 @@ internal static class Program
             Check(menu.SelectedSettings == selected, "Menu must preserve every preference until applied.");
             using var host = ShowPreview(menu);
             var buttons = menu.Controls.OfType<FlowLayoutPanel>().Single();
-            var number = menu.Controls.Find("Shape size, %", true).OfType<NumericUpDown>().Single();
+            var number = menu.Controls.Find("Size, %", true).OfType<NumericUpDown>().Single();
             var slider = number.Parent!.Controls.OfType<SettingsSlider>().Single();
             typeof(SettingsSlider).GetMethod("OnKeyDown", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
                 .Invoke(slider, [new KeyEventArgs(Keys.Right)]);
@@ -400,6 +414,13 @@ internal static class Program
             Application.DoEvents();
             Check(((TableLayoutPanel)menu.Controls.Find("OptionsLayout", true).Single()).ColumnCount == 1 && buttons.Visible,
                 "Narrow menus must stack cards while keeping action buttons visible.");
+            menu.Controls.Find("Alphabet", true).OfType<RadioButton>().Single().PerformClick();
+            Check(menu.SelectedSettings.AlphabetMode, "Alphabet must enable key labels.");
+            menu.Controls.Find("Animals", true).OfType<RadioButton>().Single().PerformClick();
+            Check(!menu.SelectedSettings.AlphabetMode && menu.SelectedSettings.Figures == FigureStyle.Animals &&
+                menu.SelectedSettings.Sound == selected.Sound, "Animals must replace key labels without overriding the instrument.");
+            menu.Controls.Find("Shapes", true).OfType<RadioButton>().Single().PerformClick();
+            Check(menu.SelectedSettings.Figures == FigureStyle.Star, "Switching back must keep the chosen shape.");
             buttons.Controls.OfType<Button>().Single(button => button.Name == "Reset").PerformClick();
             Check(menu.SelectedSettings == new CanvasSettings { Language = selected.Language }, "Reset must restore visual defaults and preserve the chosen language.");
             menu.Controls.Find("PreviewSound", true).OfType<Button>().Single().PerformClick();
@@ -637,11 +658,11 @@ internal static class Program
         }
         finally { CultureInfo.CurrentUICulture = original; }
 
-        using var menu = new SettingsForm(new() { Language = AppLanguage.English, Figures = FigureStyle.Star, Palette = ColorPalette.Cool });
+        using var menu = new SettingsForm(new() { Language = AppLanguage.English, Figures = FigureStyle.Animals, Palette = ColorPalette.Cool });
         var selector = menu.Controls.Find("Language", true).OfType<ComboBox>().Single();
         selector.SelectedIndex = 1;
         Check(menu.Text == UiText.SettingsTitle(AppLanguage.Russian) && menu.SelectedSettings.Language == AppLanguage.Russian &&
-            menu.SelectedSettings.Figures == FigureStyle.Star && menu.SelectedSettings.Palette == ColorPalette.Cool,
+            menu.SelectedSettings.Figures == FigureStyle.Animals && menu.SelectedSettings.Palette == ColorPalette.Cool,
             "The language selector must immediately translate the menu without resetting other selections.");
         selector.SelectedIndex = 0;
         Check(menu.Text == UiText.SettingsTitle(AppLanguage.English), "The menu must switch back to English.");
@@ -794,7 +815,7 @@ internal static class Program
                         SendKey(Keys.F2, false); SendKey(Keys.LControlKey, false);
                         var menu = canvas.OwnedForms.OfType<SettingsForm>().Single();
                         var tabs = menu.Controls.OfType<TabControl>().Single();
-                        Check(tabs.TabPages.Count == 2, "Settings must have a separate shortcut tab.");
+                        Check(tabs.TabPages.Count == 3, "Settings must include shortcuts and support.");
                         tabs.SelectedIndex = 1;
                         Check(menu.Controls.OfType<FlowLayoutPanel>().Single().Visible, "Apply buttons must remain visible on the shortcut tab.");
                         stage++; elapsed.Restart();
@@ -898,7 +919,7 @@ internal static class Program
             var layout = menu.Controls.Find("OptionsLayout", true).Single();
             var choice = layout.Controls.Find("Sound", true).OfType<ComboBox>().Single();
             var listen = layout.Controls.Find("PreviewSound", true).OfType<Button>().Single();
-            Check(choice.Items.Count == 7, "The original three sounds must remain alongside the four MIDI instruments.");
+            Check(choice.Items.Count == 8, "Animal sounds must be available alongside the seven instruments.");
             foreach (SoundStyle timbre in Enum.GetValues<SoundStyle>())
             {
                 if (!midiAvailable && !CanvasSound.IsSoft(timbre)) continue;
@@ -915,6 +936,19 @@ internal static class Program
             Check(restored.Length == 17684 && BitConverter.ToInt32(restored, 24) == 22050,
                 "Original sounds must retain their PCM format and duration.");
             using var stream = new MemoryStream(restored);
+            using var player = new SoundPlayer(stream);
+            player.Load();
+        }
+        foreach (Animal animal in Enum.GetValues<Animal>())
+        {
+            byte[] quiet = SoftCanvasSound.CreateWave(SoundStyle.Animals, 15, (int)animal);
+            byte[] loud = SoftCanvasSound.CreateWave(SoundStyle.Animals, 100, (int)animal);
+            Check(quiet.Length > 44 && BitConverter.ToInt32(quiet, 24) == 44100 && quiet.Length == loud.Length,
+                $"Embedded {animal} sound must use 44100 Hz PCM WAV.");
+            int quietPeak = Enumerable.Range(0, (quiet.Length - 44) / 2).Max(i => Math.Abs((int)BitConverter.ToInt16(quiet, 44 + i * 2)));
+            int loudPeak = Enumerable.Range(0, (loud.Length - 44) / 2).Max(i => Math.Abs((int)BitConverter.ToInt16(loud, 44 + i * 2)));
+            Check(quietPeak > 100 && loudPeak > quietPeak * 5, $"Embedded {animal} sound must scale with volume.");
+            using var stream = new MemoryStream(quiet);
             using var player = new SoundPlayer(stream);
             player.Load();
         }

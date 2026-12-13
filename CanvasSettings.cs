@@ -2,9 +2,9 @@ using System.Text.Json;
 
 namespace KeyCanvas;
 
-internal enum FigureStyle { Random, Circle, Triangle, Square, Star, Line, Ring }
+internal enum FigureStyle { Random, Circle, Triangle, Square, Star, Line, Ring, Animals }
 internal enum ColorPalette { Bright, Pastel, Warm, Cool }
-internal enum SoundStyle { Piano, Bells, Xylophone, Synthesizer, SoftPiano, SoftBells, SoftXylophone }
+internal enum SoundStyle { Piano, Bells, Xylophone, Synthesizer, SoftPiano, SoftBells, SoftXylophone, Animals }
 
 internal sealed record CanvasSettings
 {

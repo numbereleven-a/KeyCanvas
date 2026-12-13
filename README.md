@@ -1,4 +1,4 @@
-# KeyCanvas 1.2
+# KeyCanvas 1.3
 
 [Russian README](README.ru.md)
 
@@ -16,7 +16,7 @@ Use it for:
 
 ## Download and start
 
-Download **KeyCanvas-1.2.0-win-x64.zip** from the
+Download **KeyCanvas-1.3.0-win-x64.zip** from the
 [latest release](https://github.com/numbereleven-a/KeyCanvas/releases/latest),
 extract it, and run `KeyCanvas.exe`. The portable build includes .NET.
 
@@ -68,7 +68,14 @@ display language selects Russian; other Windows display languages select
 English. The keyboard layout does not choose the application language.
 Saved preferences take priority on later launches.
 
-Settings include background color, seven shape choices, four palettes, size,
+Choose **Shapes**, **Animals** or **Alphabet** at the top of the Canvas tab.
+In **Animals**, each ordinary key press or mouse click draws a kitten, puppy,
+bunny, panda, fox, frog or penguin. Space and the arrow keys keep their effects.
+Select **Use animal sounds** to match each face with its short animal call,
+or keep your favorite instrument. Click any face in the audio card to preview
+its voice without changing the selected sound.
+
+Settings include background color, seven geometric shape choices, four palettes, size,
 animation speed, particle amount, object limit, shape lifetime and a target of
 30, 60, 90 or 120 FPS. Mouse effects, key-hold growth and rhythm effects can be
 toggled separately.
@@ -78,7 +85,7 @@ Particles have shorter lifetimes. Old objects fade to keep the scene bounded.
 Quiet **soft piano is enabled by default**, at **15% application volume**.
 Choose piano, bells, xylophone or synthesizer (MIDI), or the original soft piano,
 soft bells and soft xylophone. Adjust the volume, or uncheck
-**Enable quiet sounds**. **Listen** previews the selected instrument.
+**Enable sound**. **Listen** previews the selected sound.
 MIDI instruments use the Windows General MIDI synthesizer. Multiple notes can sound
 together; holding a key holds its note, and releasing it sends note-off.
 Piano and percussion naturally decay even during a hold. Mouse clicks and
@@ -88,7 +95,7 @@ sounds use cached PCM audio and do not require MIDI. They play short notes,
 with rapid presses replacing the previous note. The menu shares the canvas
 MIDI output for previews and restores the chosen instrument after cancellation.
 
-Enable **Alphabet and key names** to draw letters, numbers and key names
+Choose **Alphabet** to draw letters, numbers and key names
 instead of keyboard shapes. Letters follow the current keyboard layout,
 including Shift and Caps Lock, independently of the ENG/RUS menu language.
 **Alt+Shift** cycles installed layouts on the canvas. Control keys such as
@@ -146,7 +153,7 @@ Use Windows and .NET SDK 10 with Windows Desktop support.
 ```powershell
 dotnet build KeyCanvas.csproj -c Release
 dotnet run --project tests/KeyCanvas.Tests.csproj -c Release
-dotnet publish KeyCanvas.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/1.2.0/release/win-x64
+dotnet publish KeyCanvas.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/1.3.0/release/win-x64
 ```
 
 Optional checks:
@@ -155,7 +162,7 @@ Optional checks:
 dotnet run --project tests/KeyCanvas.Tests.csproj -c Release -- --menu-check
 dotnet run --project tests/KeyCanvas.Tests.csproj -c Release -- --dpi-check
 dotnet run --project tests/KeyCanvas.Tests.csproj -c Release -- --new-modes-check
-dotnet run --project tests/KeyCanvas.Tests.csproj -c Release -- --release-check artifacts/1.2.0/release/win-x64/KeyCanvas.exe
+dotnet run --project tests/KeyCanvas.Tests.csproj -c Release -- --release-check artifacts/1.3.0/release/win-x64/KeyCanvas.exe
 dotnet run --project tests/KeyCanvas.Tests.csproj -c Release -- --benchmark
 dotnet run --project tests/KeyCanvas.Tests.csproj -c Release -- --window-benchmark
 dotnet run --project tests/KeyCanvas.Tests.csproj -c Release -- --screenshots docs/images

@@ -205,6 +205,8 @@ internal sealed class SettingsTabs : TabControl
     {
         int width = Math.Max(180 * DeviceDpi / 96, TabPages.Cast<TabPage>()
             .Select(page => TextRenderer.MeasureText(page.Text, Font).Width + 32 * DeviceDpi / 96).DefaultIfEmpty(0).Max());
+        if (TabCount > 0 && ClientSize.Width > 0)
+            width = Math.Min(width, Math.Max(100 * DeviceDpi / 96, (ClientSize.Width - 8) / TabCount));
         var size = new Size(width, Font.Height + 18 * DeviceDpi / 96);
         if (ItemSize != size) ItemSize = size;
     }
@@ -229,6 +231,65 @@ internal sealed class SettingsTabs : TabControl
             using var pen = new Pen(SettingsTheme.Purple, 4);
             e.Graphics.DrawLine(pen, e.Bounds.Left + 16, e.Bounds.Bottom - 3, e.Bounds.Right - 16, e.Bounds.Bottom - 3);
         }
+    }
+}
+
+internal sealed class CanvasModeButton : RadioButton
+{
+    internal CanvasModeButton(string name)
+    {
+        Name = name;
+        AutoSize = true;
+        Dock = DockStyle.Fill;
+        Cursor = Cursors.Hand;
+        Margin = new Padding(5, 0, 5, 0);
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+    }
+
+    public override Size GetPreferredSize(Size proposedSize) => new(1, Font.Height + 58 * DeviceDpi / 96);
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.Clear(Parent!.BackColor);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        float s = DeviceDpi / 96f;
+        using var path = SettingsTheme.Round(new RectangleF(s, s, Width - 2 * s, Height - 2 * s), 12 * s);
+        using var fill = new SolidBrush(Checked ? Color.FromArgb(242, 238, 255) : Color.White);
+        using var edge = new Pen(Checked ? SettingsTheme.Purple : SettingsTheme.Border, (Checked ? 2 : 1) * s);
+        g.FillPath(fill, path);
+        g.DrawPath(edge, path);
+        float middle = Width / 2f;
+        float icon = Math.Min(33 * s, Width / 3.6f);
+        float y = 25 * s;
+        if (icon <= 0) return;
+        if (Name == "Animals")
+        {
+            for (int i = -1; i <= 1; i++)
+                AnimalArt.Draw(g, i switch { -1 => Animal.Frog, 0 => Animal.Kitten, _ => Animal.Panda },
+                    new RectangleF(middle + (i * 1.04f - .5f) * icon, y - icon / 2, icon, icon), 1);
+        }
+        else if (Name == "Shapes")
+        {
+            float r = icon * .42f;
+            fill.Color = Color.FromArgb(255, 119, 158);
+            g.FillEllipse(fill, middle - 3.5f * r, y - r, 2 * r, 2 * r);
+            fill.Color = Color.FromArgb(92, 182, 255);
+            g.FillPolygon(fill, [new PointF(middle, y - r), new PointF(middle - r, y + r), new PointF(middle + r, y + r)]);
+            fill.Color = Color.FromArgb(255, 186, 63);
+            g.FillRectangle(fill, middle + 1.6f * r, y - .9f * r, 1.8f * r, 1.8f * r);
+        }
+        else
+        {
+            using var letters = new Font(Font.FontFamily, icon * .85f, FontStyle.Bold, GraphicsUnit.Pixel);
+            TextRenderer.DrawText(g, Text.StartsWith('А') ? "А Б В" : "A B C", letters,
+                new Rectangle(0, 0, Width, (int)(50 * s)), Color.FromArgb(31, 150, 128),
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+        TextRenderer.DrawText(g, Text, Font, new Rectangle(0, (int)(44 * s), Width, Font.Height + (int)(6 * s)),
+            Checked ? SettingsTheme.Purple : SettingsTheme.Ink,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+        if (Focused) ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -6, -6));
     }
 }
 
