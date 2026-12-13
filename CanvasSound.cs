@@ -50,7 +50,7 @@ internal sealed class CanvasSound : IDisposable
     {
         if (IsSoft(style))
         {
-            softSounds.Play(style == SoundStyle.Animals && animal.HasValue ? (int)animal.Value : key, now);
+            softSounds.Play(key, now, animal);
             return;
         }
         if (!enabled || device == 0)

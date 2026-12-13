@@ -266,7 +266,7 @@ internal sealed class CanvasModeButton : RadioButton
         if (Name == "Animals")
         {
             for (int i = -1; i <= 1; i++)
-                AnimalArt.Draw(g, i switch { -1 => Animal.Frog, 0 => Animal.Kitten, _ => Animal.Panda },
+                AnimalArt.Draw(g, i switch { -1 => Animal.Frog, 0 => Animal.Kitten, _ => Animal.Lion },
                     new RectangleF(middle + (i * 1.04f - .5f) * icon, y - icon / 2, icon, icon), 1);
         }
         else if (Name == "Shapes")

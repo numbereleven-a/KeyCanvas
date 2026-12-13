@@ -313,8 +313,23 @@ internal static class Program
         scene.Update(40, new double?[256]);
         Check(scene.Objects.Count == 0, "Expired objects must be removed.");
 
-        scene.ApplySettings(new() { Figures = FigureStyle.Animals, ParticleAmountPercent = 0 });
-        var keyAnimal = scene.Press(new KeyPress((int)Keys.B, 41));
+        foreach (AnimalGroup group in Enum.GetValues<AnimalGroup>())
+        {
+            var members = AnimalArt.Group(group);
+            Check(members.Length == 7, $"Each animal group must contain 7 animals ({group}).");
+            scene.ApplySettings(new() { Figures = FigureStyle.Animals, Animals = group, ParticleAmountPercent = 0 });
+            for (int i = 0; i < 12; i++)
+            {
+                var picked = scene.Press(new KeyPress((int)Keys.B, 41 + i));
+                Check(picked.HasValue && members.Contains(picked.Value), $"Animal mode must pick only from {group}.");
+            }
+            scene.Clear();
+            scene.Update(1, new double?[256]);
+        }
+        Check(Enum.GetValues<AnimalGroup>().SelectMany(AnimalArt.Group).Distinct().Count() == 21,
+            "All three animal groups must contain 21 distinct animals.");
+        scene.ApplySettings(new() { Figures = FigureStyle.Animals, Animals = AnimalGroup.Africa, ParticleAmountPercent = 0 });
+        var keyAnimal = scene.Press(new KeyPress((int)Keys.B, 60));
         var clickAnimal = scene.Mouse(new PointF(80, 80), true);
         Check(scene.Objects.Count == 2 && scene.Objects.All(o => o.Kind == ShapeKind.Animal),
             "Animal mode must draw faces for keyboard presses and mouse clicks.");
@@ -418,7 +433,18 @@ internal static class Program
             Check(menu.SelectedSettings.AlphabetMode, "Alphabet must enable key labels.");
             menu.Controls.Find("Animals", true).OfType<RadioButton>().Single().PerformClick();
             Check(!menu.SelectedSettings.AlphabetMode && menu.SelectedSettings.Figures == FigureStyle.Animals &&
-                menu.SelectedSettings.Sound == selected.Sound, "Animals must replace key labels without overriding the instrument.");
+                menu.SelectedSettings.Sound == SoundStyle.Animals, "Auto-switch must select animal sounds in Animals mode.");
+            var groupChoice = menu.Controls.Find("AnimalGroup", true).OfType<ComboBox>().Single();
+            groupChoice.SelectedIndex = (int)AnimalGroup.Africa;
+            Check(menu.SelectedSettings.Animals == AnimalGroup.Africa &&
+                menu.Controls.Find("Shapes", true).OfType<RadioButton>().Single() is not null, "Selecting an animal group must persist in settings.");
+            menu.Controls.Find("Shapes", true).OfType<RadioButton>().Single().PerformClick();
+            Check(menu.SelectedSettings.Figures == FigureStyle.Star && menu.SelectedSettings.Sound == selected.Sound,
+                "Switching back with auto-switch enabled must restore both shape and previous instrument.");
+            menu.Controls.Find("AutoAnimalSound", true).OfType<CheckBox>().Single().Checked = false;
+            menu.Controls.Find("Animals", true).OfType<RadioButton>().Single().PerformClick();
+            Check(!menu.SelectedSettings.AutoSwitchAnimalSound && menu.SelectedSettings.Sound == selected.Sound,
+                "Disabling auto-switch must keep the selected instrument in Animals mode.");
             menu.Controls.Find("Shapes", true).OfType<RadioButton>().Single().PerformClick();
             Check(menu.SelectedSettings.Figures == FigureStyle.Star, "Switching back must keep the chosen shape.");
             buttons.Controls.OfType<Button>().Single(button => button.Name == "Reset").PerformClick();
@@ -952,8 +978,8 @@ internal static class Program
             using var player = new SoundPlayer(stream);
             player.Load();
         }
-        var normalized = (new CanvasSettings { Sound = (SoundStyle)99, SoundVolumePercent = 999 }).Normalize();
-        Check(normalized.Sound == SoundStyle.SoftPiano && normalized.SoundVolumePercent == 100,
+        var normalized = (new CanvasSettings { Sound = (SoundStyle)99, Animals = (AnimalGroup)99, SoundVolumePercent = 999 }).Normalize();
+        Check(normalized.Sound == SoundStyle.SoftPiano && normalized.Animals == AnimalGroup.Domestic && normalized.SoundVolumePercent == 100,
             "Stored sound preferences must be constrained before playback.");
     }
     private static void SaveScreenshot(Form form, string path)

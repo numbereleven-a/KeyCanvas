@@ -292,7 +292,7 @@ internal sealed class CanvasScene
         if (Settings.Figures == FigureStyle.Animals)
         {
             var face = Add(ShapeKind.Animal, point, radius + 16, Settings.FigureLifetimeSeconds);
-            face.Animal = AnimalArt.Pick(random);
+            face.Animal = AnimalArt.Pick(Settings.Animals, random);
             return face;
         }
         var kind = Settings.Figures == FigureStyle.Random

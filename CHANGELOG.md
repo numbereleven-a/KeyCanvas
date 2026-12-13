@@ -3,8 +3,9 @@
 ## 1.3.0 — 2026-12-13
 
 ### Added
-- **Animals mode**: key presses and mouse clicks draw seven illustrated animals (kitten, puppy, bunny, panda, fox, frog and penguin).
-- **Animal sounds**: built-in voice clips matched to each animal (no MIDI required), with individual preview buttons and a quick **Use animal sounds** shortcut in settings.
+- **Animals mode**: three animal groups (**Domestic**, **Forest**, **Africa**) with seven illustrated animals each (21 total).
+- **Animal sounds**: built-in voice clips matched to each animal (no MIDI required), with per-group preview buttons in settings.
+- **Automatic sound switching**: option to switch to animal sounds automatically in Animals mode and restore the previous instrument when switching back.
 
 ## 1.2.0 — 2026-10-10
 

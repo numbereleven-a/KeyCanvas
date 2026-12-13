@@ -10,6 +10,7 @@ internal sealed class SettingsForm : Form
     private readonly Button background = new SettingsButton() { Name = "Background", AutoSize = true, MinimumSize = new Size(180, 28) };
     private readonly ComboBox language = Choice(["ENG · English", "RUS · Русский"]);
     private readonly ComboBox figures = Choice([]);
+    private readonly ComboBox animalGroup = Choice([]);
     private readonly ComboBox palette = Choice([]);
     private readonly ComboBox fps = Choice(["30 FPS", "60 FPS", "90 FPS", "120 FPS"]);
     private readonly ComboBox sound = Choice([]);
@@ -19,6 +20,11 @@ internal sealed class SettingsForm : Form
     private readonly CanvasModeButton animals = new("Animals");
     private readonly CanvasModeButton alphabet = new("Alphabet");
     private bool animalClicks;
+    private bool loading;
+    private SoundStyle lastInstrument = SoundStyle.SoftPiano;
+    private Animal[] previewAnimals = AnimalArt.Group(AnimalGroup.Domestic);
+    private readonly Button[] voiceButtons = new Button[7];
+    private readonly Action updateMode;
     private readonly CheckBox transparent = Toggle();
     private readonly ShortcutEditor exitShortcut = new();
     private readonly ShortcutEditor clearShortcut = new();
@@ -36,6 +42,7 @@ internal sealed class SettingsForm : Form
     private readonly CheckBox showFps = Toggle();
     private readonly CheckBox startupHints = new SettingsToggle() { Name = "StartupHints" };
     private readonly CheckBox soundEnabled = Toggle();
+    private readonly CheckBox autoAnimalSound = new SettingsToggle() { Name = "AutoAnimalSound" };
     private readonly CanvasSound previewSound;
     private readonly bool ownsPreviewSound;
     private readonly List<(Control Control, string English, string Russian)> translations = new();
@@ -48,6 +55,7 @@ internal sealed class SettingsForm : Form
         Language = SelectedLanguage,
         BackgroundArgb = backgroundColor.ToArgb(),
         Figures = animalClicks ? FigureStyle.Animals : (FigureStyle)figures.SelectedIndex,
+        Animals = (AnimalGroup)Math.Max(0, animalGroup.SelectedIndex),
         Palette = (ColorPalette)palette.SelectedIndex, FramesPerSecond = FrameRates[fps.SelectedIndex],
         ShapeSizePercent = (int)size.Value, AnimationSpeedPercent = (int)speed.Value,
         ParticleAmountPercent = (int)particles.Value, ObjectLimit = (int)limit.Value,
@@ -55,6 +63,7 @@ internal sealed class SettingsForm : Form
         GrowWhileHeld = grow.Checked, ReactToRhythm = rhythm.Checked,
         ShowFrameTiming = timing.Checked, ShowFps = showFps.Checked,
         ShowStartupHints = startupHints.Checked, SoundsEnabled = soundEnabled.Checked,
+        AutoSwitchAnimalSound = autoAnimalSound.Checked,
         Sound = (SoundStyle)sound.SelectedIndex, SoundVolumePercent = (int)volume.Value,
         AlphabetMode = alphabet.Checked, TransparentCanvas = transparent.Checked,
         CanvasOpacityPercent = (int)opacity.Value,
@@ -67,6 +76,7 @@ internal sealed class SettingsForm : Form
         ownsPreviewSound = sharedSound is null;
         previewSound = sharedSound ?? new();
         language.Name = "Language";
+        animalGroup.Name = "AnimalGroup";
         sound.Name = "Sound";
         Font = bodyFont;
         BackColor = Color.FromArgb(248, 249, 252);
@@ -106,19 +116,48 @@ internal sealed class SettingsForm : Form
         AddWide(appearance, transparent);
         AddRow(shapes, "Shape", "Вид фигур", figures);
         var shapeLabel = shapes.GetControlFromPosition(0, 1)!;
+        AddRow(shapes, "Animal group", "Вид животных", animalGroup);
+        var animalGroupLabel = shapes.GetControlFromPosition(0, 2)!;
         var useVoices = Translate(new SettingsButton { ForeColor = SettingsTheme.Purple, BackColor = Color.FromArgb(245, 240, 255) },
             "Use animal sounds", "Выбрать голоса животных");
         useVoices.Click += (_, _) => sound.SelectedIndex = (int)SoundStyle.Animals;
         AddWide(shapes, useVoices);
+        void SyncAutoSound()
+        {
+            if (loading || !autoAnimalSound.Checked) return;
+            if (animals.Checked)
+            {
+                if (sound.SelectedIndex != (int)SoundStyle.Animals)
+                    sound.SelectedIndex = (int)SoundStyle.Animals;
+            }
+            else if (sound.SelectedIndex == (int)SoundStyle.Animals)
+            {
+                sound.SelectedIndex = (int)lastInstrument;
+            }
+        }
         void UpdateMode()
         {
             shapeLabel.Visible = figures.Visible = !animalClicks;
+            animalGroupLabel.Visible = animalGroup.Visible = animalClicks || sound.SelectedIndex == (int)SoundStyle.Animals;
             useVoices.Visible = animals.Checked && sound.SelectedIndex != (int)SoundStyle.Animals;
         }
-        geometry.CheckedChanged += (_, _) => { if (geometry.Checked) { animalClicks = false; UpdateMode(); } };
-        animals.CheckedChanged += (_, _) => { if (animals.Checked) { animalClicks = true; UpdateMode(); } };
-        alphabet.CheckedChanged += (_, _) => { if (alphabet.Checked) UpdateMode(); };
-        sound.SelectedIndexChanged += (_, _) => UpdateMode();
+        updateMode = UpdateMode;
+        geometry.CheckedChanged += (_, _) => { if (geometry.Checked) { animalClicks = false; SyncAutoSound(); UpdateMode(); } };
+        animals.CheckedChanged += (_, _) => { if (animals.Checked) { animalClicks = true; SyncAutoSound(); UpdateMode(); } };
+        alphabet.CheckedChanged += (_, _) => { if (alphabet.Checked) { SyncAutoSound(); UpdateMode(); } };
+        animalGroup.SelectedIndexChanged += (_, _) =>
+        {
+            RefreshVoiceButtons();
+            if (!loading && animals.Checked && autoAnimalSound.Checked)
+                sound.SelectedIndex = (int)SoundStyle.Animals;
+        };
+        autoAnimalSound.CheckedChanged += (_, _) => { SyncAutoSound(); UpdateMode(); };
+        sound.SelectedIndexChanged += (_, _) =>
+        {
+            if (!loading && sound.SelectedIndex >= 0 && sound.SelectedIndex != (int)SoundStyle.Animals)
+                lastInstrument = (SoundStyle)sound.SelectedIndex;
+            UpdateMode();
+        };
         AddRow(shapes, "Palette", "Палитра", palette);
         AddRow(shapes, "Size, %", "Размер, %", size);
         AddRow(shapes, "Animation speed, %", "Скорость анимации, %", speed);
@@ -126,6 +165,9 @@ internal sealed class SettingsForm : Form
         AddRow(shapes, "Maximum objects", "Максимум объектов", limit);
         AddRow(shapes, "Lifetime, seconds", "Время на экране, с", lifetime);
         AddWide(audio, Translate(soundEnabled, "Enable sound", "Включить звук"));
+        AddWide(audio, Translate(autoAnimalSound,
+            "Switch to animal sounds automatically",
+            "Автоматически включать голоса животных"));
         AddRow(audio, "Sound", "Звук", sound);
         AddRow(audio, "Volume, %", "Громкость, %", volume);
         var preview = Translate(new SettingsButton { Name = "PreviewSound", AutoSize = true, ForeColor = SettingsTheme.Purple, BackColor = Color.FromArgb(245, 240, 255) }, "Listen", "Послушать");
@@ -251,25 +293,37 @@ internal sealed class SettingsForm : Form
         ResumeLayout(true);
     }
 
-    private static TableLayoutPanel VoiceButtons(Action<Animal?> listen)
+    private TableLayoutPanel VoiceButtons(Action<Animal?> listen)
     {
-        var voices = Enum.GetValues<Animal>();
-        var row = new TableLayoutPanel { ColumnCount = voices.Length, Dock = DockStyle.Top, AutoSize = true, Margin = new Padding(0, 0, 0, 7) };
-        foreach (Animal animal in voices)
+        var row = new TableLayoutPanel { ColumnCount = voiceButtons.Length, Dock = DockStyle.Top, AutoSize = true, Margin = new Padding(0, 0, 0, 7) };
+        for (int index = 0; index < voiceButtons.Length; index++)
         {
+            int slot = index;
             row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 1));
-            var button = new Button { AccessibleName = animal.ToString(), Cursor = Cursors.Hand, Dock = DockStyle.Fill,
+            var button = new Button { AccessibleName = previewAnimals[slot].ToString(), Cursor = Cursors.Hand, Dock = DockStyle.Fill,
                 Height = 50, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(248, 247, 255), Margin = new Padding(2) };
             button.FlatAppearance.BorderSize = 0;
             button.Paint += (_, e) =>
             {
                 int side = Math.Min(button.Width, button.Height) - 6;
-                AnimalArt.Draw(e.Graphics, animal, new RectangleF((button.Width - side) / 2f, (button.Height - side) / 2f, side, side), 1);
+                AnimalArt.Draw(e.Graphics, previewAnimals[slot], new RectangleF((button.Width - side) / 2f, (button.Height - side) / 2f, side, side), 1);
             };
-            button.Click += (_, _) => listen(animal);
+            button.Click += (_, _) => listen(previewAnimals[slot]);
+            voiceButtons[slot] = button;
             row.Controls.Add(button);
         }
         return row;
+    }
+
+    private void RefreshVoiceButtons()
+    {
+        previewAnimals = AnimalArt.Group((AnimalGroup)Math.Max(0, animalGroup.SelectedIndex));
+        for (int index = 0; index < voiceButtons.Length; index++)
+        {
+            if (voiceButtons[index] is null) continue;
+            voiceButtons[index].AccessibleName = previewAnimals[index].ToString();
+            voiceButtons[index].Invalidate();
+        }
     }
 
     private TabPage CreateSupportTab()
@@ -358,33 +412,46 @@ internal sealed class SettingsForm : Form
 
     private void SetValues(CanvasSettings settings)
     {
-        language.SelectedIndex = (int)settings.Language;
-        SetBackground(Color.FromArgb(settings.BackgroundArgb));
-        animalClicks = settings.Figures == FigureStyle.Animals;
-        figures.SelectedIndex = animalClicks ? 0 : (int)settings.Figures;
-        (settings.AlphabetMode ? alphabet : animalClicks ? animals : geometry).Checked = true;
-        palette.SelectedIndex = (int)settings.Palette;
-        fps.SelectedIndex = Array.IndexOf(FrameRates, settings.FramesPerSecond);
-        size.Value = settings.ShapeSizePercent;
-        speed.Value = settings.AnimationSpeedPercent;
-        particles.Value = settings.ParticleAmountPercent;
-        limit.Value = settings.ObjectLimit;
-        lifetime.Value = settings.FigureLifetimeSeconds;
-        trail.Checked = settings.MouseTrail;
-        clicks.Checked = settings.MouseClicks;
-        grow.Checked = settings.GrowWhileHeld;
-        rhythm.Checked = settings.ReactToRhythm;
-        timing.Checked = settings.ShowFrameTiming;
-        showFps.Checked = settings.ShowFps;
-        startupHints.Checked = settings.ShowStartupHints;
-        soundEnabled.Checked = settings.SoundsEnabled;
-        sound.SelectedIndex = (int)settings.Sound;
-        volume.Value = settings.SoundVolumePercent;
-        transparent.Checked = settings.TransparentCanvas;
-        opacity.Value = settings.CanvasOpacityPercent;
-        exitShortcut.SetValues(settings.ExitShortcut);
-        clearShortcut.SetValues(settings.ClearShortcut);
-        menuShortcut.SetValues(settings.MenuShortcut);
+        loading = true;
+        try
+        {
+            lastInstrument = settings.Sound == SoundStyle.Animals ? SoundStyle.SoftPiano : settings.Sound;
+            language.SelectedIndex = (int)settings.Language;
+            SetBackground(Color.FromArgb(settings.BackgroundArgb));
+            animalClicks = settings.Figures == FigureStyle.Animals;
+            figures.SelectedIndex = animalClicks ? 0 : (int)settings.Figures;
+            animalGroup.SelectedIndex = (int)settings.Animals;
+            (settings.AlphabetMode ? alphabet : animalClicks ? animals : geometry).Checked = true;
+            palette.SelectedIndex = (int)settings.Palette;
+            fps.SelectedIndex = Array.IndexOf(FrameRates, settings.FramesPerSecond);
+            size.Value = settings.ShapeSizePercent;
+            speed.Value = settings.AnimationSpeedPercent;
+            particles.Value = settings.ParticleAmountPercent;
+            limit.Value = settings.ObjectLimit;
+            lifetime.Value = settings.FigureLifetimeSeconds;
+            trail.Checked = settings.MouseTrail;
+            clicks.Checked = settings.MouseClicks;
+            grow.Checked = settings.GrowWhileHeld;
+            rhythm.Checked = settings.ReactToRhythm;
+            timing.Checked = settings.ShowFrameTiming;
+            showFps.Checked = settings.ShowFps;
+            startupHints.Checked = settings.ShowStartupHints;
+            soundEnabled.Checked = settings.SoundsEnabled;
+            autoAnimalSound.Checked = settings.AutoSwitchAnimalSound;
+            sound.SelectedIndex = (int)settings.Sound;
+            volume.Value = settings.SoundVolumePercent;
+            transparent.Checked = settings.TransparentCanvas;
+            opacity.Value = settings.CanvasOpacityPercent;
+            exitShortcut.SetValues(settings.ExitShortcut);
+            clearShortcut.SetValues(settings.ClearShortcut);
+            menuShortcut.SetValues(settings.MenuShortcut);
+            RefreshVoiceButtons();
+            updateMode();
+        }
+        finally
+        {
+            loading = false;
+        }
     }
 
     private T Translate<T>(T control, string english, string russian) where T : Control
@@ -399,29 +466,44 @@ internal sealed class SettingsForm : Form
 
     private void ApplyLanguage()
     {
+        bool previousLoading = loading;
+        loading = true;
         SuspendLayout();
-        Text = UiText.SettingsTitle(SelectedLanguage);
-        foreach (var item in translations)
-            item.Control.Text = UiText.Pick(SelectedLanguage, item.English, item.Russian);
-        int figure = Math.Max(0, figures.SelectedIndex);
-        int colors = Math.Max(0, palette.SelectedIndex);
-        int timbre = Math.Max(0, sound.SelectedIndex);
-        figures.Items.Clear();
-        figures.Items.AddRange(SelectedLanguage == AppLanguage.Russian
-            ? ["Случайные фигуры", "Круги", "Треугольники", "Квадраты", "Звёзды", "Линии", "Кольца"]
-            : ["Random shapes", "Circles", "Triangles", "Squares", "Stars", "Lines", "Rings"]);
-        palette.Items.Clear();
-        palette.Items.AddRange(SelectedLanguage == AppLanguage.Russian
-            ? ["Яркая", "Пастельная", "Тёплая", "Холодная"] : ["Bright", "Pastel", "Warm", "Cool"]);
-        sound.Items.Clear();
-        sound.Items.AddRange(SelectedLanguage == AppLanguage.Russian
-            ? ["Пианино (MIDI)", "Колокольчики (MIDI)", "Ксилофон (MIDI)", "Синтезатор (MIDI)", "Мягкое пианино", "Мягкие колокольчики", "Мягкий ксилофон", "Голоса животных"]
-            : ["Piano (MIDI)", "Bells (MIDI)", "Xylophone (MIDI)", "Synthesizer (MIDI)", "Soft piano", "Soft bells", "Soft xylophone", "Animal sounds"]);
-        figures.SelectedIndex = figure;
-        palette.SelectedIndex = colors;
-        sound.SelectedIndex = timbre;
-        SetBackground(backgroundColor);
-        ResumeLayout(true);
+        try
+        {
+            Text = UiText.SettingsTitle(SelectedLanguage);
+            foreach (var item in translations)
+                item.Control.Text = UiText.Pick(SelectedLanguage, item.English, item.Russian);
+            int figure = Math.Max(0, figures.SelectedIndex);
+            int group = Math.Max(0, animalGroup.SelectedIndex);
+            int colors = Math.Max(0, palette.SelectedIndex);
+            int timbre = Math.Max(0, sound.SelectedIndex);
+            figures.Items.Clear();
+            figures.Items.AddRange(SelectedLanguage == AppLanguage.Russian
+                ? ["Случайные фигуры", "Круги", "Треугольники", "Квадраты", "Звёзды", "Линии", "Кольца"]
+                : ["Random shapes", "Circles", "Triangles", "Squares", "Stars", "Lines", "Rings"]);
+            animalGroup.Items.Clear();
+            animalGroup.Items.AddRange(SelectedLanguage == AppLanguage.Russian
+                ? ["Домашние", "Лесные", "Животные Африки"]
+                : ["Domestic", "Forest", "Africa"]);
+            palette.Items.Clear();
+            palette.Items.AddRange(SelectedLanguage == AppLanguage.Russian
+                ? ["Яркая", "Пастельная", "Тёплая", "Холодная"] : ["Bright", "Pastel", "Warm", "Cool"]);
+            sound.Items.Clear();
+            sound.Items.AddRange(SelectedLanguage == AppLanguage.Russian
+                ? ["Пианино (MIDI)", "Колокольчики (MIDI)", "Ксилофон (MIDI)", "Синтезатор (MIDI)", "Мягкое пианино", "Мягкие колокольчики", "Мягкий ксилофон", "Голоса животных"]
+                : ["Piano (MIDI)", "Bells (MIDI)", "Xylophone (MIDI)", "Synthesizer (MIDI)", "Soft piano", "Soft bells", "Soft xylophone", "Animal sounds"]);
+            figures.SelectedIndex = figure;
+            animalGroup.SelectedIndex = group;
+            palette.SelectedIndex = colors;
+            sound.SelectedIndex = timbre;
+            SetBackground(backgroundColor);
+        }
+        finally
+        {
+            ResumeLayout(true);
+            loading = previousLoading;
+        }
     }
 
     private void SetBackground(Color color)

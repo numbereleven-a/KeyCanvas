@@ -69,11 +69,14 @@ English. The keyboard layout does not choose the application language.
 Saved preferences take priority on later launches.
 
 Choose **Shapes**, **Animals** or **Alphabet** at the top of the Canvas tab.
-In **Animals**, each ordinary key press or mouse click draws a kitten, puppy,
-bunny, panda, fox, frog or penguin. Space and the arrow keys keep their effects.
-Select **Use animal sounds** to match each face with its short animal call,
-or keep your favorite instrument. Click any face in the audio card to preview
-its voice without changing the selected sound.
+In **Animals**, choose **Domestic** (kitten, puppy, bunny, cow, pig, sheep, duck),
+**Forest** (fox, frog, bear, owl, wolf, squirrel, cuckoo) or **Africa** (lion,
+elephant, monkey, zebra, hippo, parrot, crocodile). Each ordinary key press or
+mouse click draws an animal from the selected group, while Space and the arrow
+keys keep their effects. **Switch to animal sounds automatically** matches the
+sound to **Animals** mode and restores your previous instrument when switching
+back; turn it off to pair animals with any instrument. Click any face in the
+audio card to preview its voice without changing settings.
 
 Settings include background color, seven geometric shape choices, four palettes, size,
 animation speed, particle amount, object limit, shape lifetime and a target of

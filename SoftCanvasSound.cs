@@ -10,6 +10,8 @@ internal sealed class SoftCanvasSound : IDisposable
     private readonly List<SoundPlayer> players = new();
     private readonly List<MemoryStream> streams = new();
     private SoundStyle preparedStyle;
+    private AnimalGroup preparedAnimals;
+    private Animal[] preparedGroup = [];
     private int preparedVolume;
     private bool enabled;
     private double lastPlayed = double.NegativeInfinity;
@@ -22,29 +24,46 @@ internal sealed class SoftCanvasSound : IDisposable
             Stop();
             return;
         }
-        if (players.Count > 0 && preparedStyle == settings.Sound && preparedVolume == settings.SoundVolumePercent)
+        if (players.Count > 0 && preparedStyle == settings.Sound && preparedVolume == settings.SoundVolumePercent &&
+            (settings.Sound != SoundStyle.Animals || preparedAnimals == settings.Animals))
             return;
         ClearPlayers();
-        int count = settings.Sound == SoundStyle.Animals ? Enum.GetValues<Animal>().Length : Notes.Length;
-        for (int note = 0; note < count; note++)
+        if (settings.Sound == SoundStyle.Animals)
         {
-            var stream = new MemoryStream(CreateWave(settings.Sound, settings.SoundVolumePercent, note));
-            var player = new SoundPlayer(stream);
-            streams.Add(stream);
-            players.Add(player);
-            player.Load(); // Cache the small PCM samples before receiving any key presses.
+            preparedGroup = AnimalArt.Group(settings.Animals);
+            foreach (Animal animal in preparedGroup)
+                AddPlayer(CreateWave(SoundStyle.Animals, settings.SoundVolumePercent, (int)animal));
+            preparedAnimals = settings.Animals;
+        }
+        else
+        {
+            preparedGroup = [];
+            for (int note = 0; note < Notes.Length; note++)
+                AddPlayer(CreateWave(settings.Sound, settings.SoundVolumePercent, note));
         }
         preparedStyle = settings.Sound;
         preparedVolume = settings.SoundVolumePercent;
     }
 
-    internal void Play(int key, double now)
+    private void AddPlayer(byte[] wave)
+    {
+        var stream = new MemoryStream(wave);
+        var player = new SoundPlayer(stream);
+        streams.Add(stream);
+        players.Add(player);
+        player.Load(); // Cache the small PCM samples before receiving any key presses.
+    }
+
+    internal void Play(int key, double now, Animal? animal = null)
     {
         // Limit rapid bursts; the most recent note replaces playback rather than building a queue.
         if (!enabled || now - lastPlayed < (preparedStyle == SoundStyle.Animals ? .16 : .06) || players.Count == 0)
             return;
         lastPlayed = now;
-        players[(int)((uint)key % (uint)players.Count)].Play();
+        int index = preparedStyle == SoundStyle.Animals && animal.HasValue ? Array.IndexOf(preparedGroup, animal.Value) : -1;
+        if (index < 0)
+            index = (int)((uint)key % (uint)players.Count);
+        players[index].Play();
     }
 
     internal void Stop()
